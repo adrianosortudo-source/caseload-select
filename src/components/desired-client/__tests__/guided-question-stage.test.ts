@@ -81,6 +81,52 @@ describe("GuidedQuestionStage optional payment context", () => {
   });
 });
 
+describe("GuidedQuestionStage custom progress measure", () => {
+  it("shows and validates the write-in only for another outcome", () => {
+    function EvidenceStage() {
+      const [answers, setAnswers] = useState(() => {
+        const initial = emptyAnswers();
+        initial.opportunity.sources = ["retained_matters"];
+        return initial;
+      });
+
+      return createElement(GuidedQuestionStage, {
+        stage: 6,
+        answers,
+        onEdit: (edit) => setAnswers(edit(answers)),
+        onBack: () => undefined,
+        onNext: () => undefined,
+        onCompare: () => undefined,
+        error: true,
+      });
+    }
+
+    render(createElement(EvidenceStage));
+
+    const label = "Describe another firm-approved outcome";
+    const chooseCustom = () => fireEvent.click(screen.getByRole("radio", { name: "Another firm-approved outcome" }));
+    expect(screen.queryByRole("textbox", { name: label })).toBeNull();
+    expect(screen.queryByText("Name the outcome to continue.")).toBeNull();
+
+    chooseCustom();
+    const writeIn = screen.getByRole("textbox", { name: label }) as HTMLInputElement;
+    expect(writeIn.maxLength).toBe(240);
+    expect(screen.getByRole("alert").textContent).toBe("Name the outcome to continue.");
+    expect(writeIn.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+
+    fireEvent.change(writeIn, { target: { value: "Time to complete contract review" } });
+    expect(writeIn.value).toBe("Time to complete contract review");
+    expect(screen.queryByText("Name the outcome to continue.")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "More predictable delivery" }));
+    expect(screen.queryByRole("textbox", { name: label })).toBeNull();
+    expect(screen.queryByText("Name the outcome to continue.")).toBeNull();
+
+    chooseCustom();
+    expect((screen.getByRole("textbox", { name: label }) as HTMLInputElement).value).toBe("");
+  });
+});
+
 describe("GuidedQuestionStage questionnaire", () => {
   it("shows the practice questions without an AI follow-up control or notice", () => {
     const answers = emptyAnswers();

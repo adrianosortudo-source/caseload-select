@@ -1,11 +1,40 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { BriefView } from "@/components/desired-client/BriefView";
 import { createAnswersDownload, createHtmlDownload, createProfileDownload, formatBriefHtml, formatBriefMarkdown, formatBriefText } from "../export";
 import { getSourceDetails } from "../sources";
+import { applyStructuredFallback, enterTool } from "../state";
 import { buildStructuredBlueprintV4 } from "../structured-blueprint";
 import { completeAnswers, validBlueprint } from "./blueprint-helpers";
 import { interviewClarificationSourceFingerprint, type LegacyDesiredClientBriefV1, type SavedBrief } from "../types";
 describe("Blueprint exports", () => {
   const setup = () => { const answers = completeAnswers(), saved: SavedBrief = { brief: buildStructuredBlueprintV4(answers), sourceAnswersSnapshot: answers, sourceAnswersVersion: "dcm-v3.3", sourceBriefRevision: answers.revision, generatedAt: "2026-09-26T12:00:00.000Z", wordingReviewed: false, mode: "structured" }; return { answers, saved }; };
+  it("retains the full custom measure at the input limit in the structured report and exports", () => {
+    const answers = completeAnswers();
+    const outcome = "Percentage of reviews where the client receives a written risk summary before the deal team sets its negotiation priorities, with confirmation that counsel addressed supplier terms, renewal dates, assignment rights and the required consent.";
+    expect(outcome).toHaveLength(240);
+    Object.assign(answers.repeatability, {
+      success_measure: "other",
+      success_other: outcome,
+      target: "Every review in the sample",
+      review_period: "After one quarter",
+    });
+
+    const report = applyStructuredFallback(enterTool({ answers, stage: 7 }));
+    expect(report).toMatchObject({ view: "brief", mode: "structured" });
+    if (!report.savedBrief) throw new Error("The structured report was not generated.");
+    const saved = report.savedBrief;
+    const rendered = renderToStaticMarkup(createElement(BriefView, {
+      saved, answers, dismissedCode: null, reviewed: false, onReview: () => undefined,
+      onEdit: () => undefined, onAnother: () => undefined, onClear: () => undefined, storageWarning: false,
+    }));
+    expect(rendered).toContain(outcome);
+    expect(formatBriefText(saved, answers)).toContain("Measure: " + outcome);
+    expect(formatBriefMarkdown(saved, answers)).toContain("**Measure:** " + outcome);
+    expect(formatBriefHtml(saved, answers)).toContain("<dt>Measure</dt><dd>" + outcome + "</dd>");
+    expect(createAnswersDownload(answers).content).toContain(outcome);
+  });
   it("preserves older clarification history with a reconfirmation label after its source changes", () => {
     const {answers,saved}=setup();
     Object.assign(answers.value,{fee_amount:"8000",direct_cost_amount:"10000",currency:"CAD",amount_basis:"estimated",amount_scope:"per_matter"});

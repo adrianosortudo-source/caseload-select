@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {completeAnswers,validBlueprint} from "./blueprint-helpers";
 import {buildStructuredBrief} from "../brief";
 import {buildStructuredBlueprintV4} from "../structured-blueprint";
-import {applyAnalysis,applyStructuredFallback,beginAiRun,canEnterStage,editAnswers,enterTool,failAnalysis,initialToolState,markReviewed,moveToStage} from "../state";
+import {advanceStage,applyAnalysis,applyStructuredFallback,beginAiRun,canEnterStage,editAnswers,enterTool,failAnalysis,initialToolState,markReviewed,moveToStage} from "../state";
 import {interviewClarificationSourceFingerprint} from "../types";
 import {DRAFT_STORAGE_KEY,loadDraft,saveDraft,savedAnalysis} from "../storage";
 import {ReviewStep} from "@/components/desired-client/ReviewStep";
@@ -14,6 +14,52 @@ function memory(){const values=new Map<string,string>();return {values,storage:{
 function legacyV22(a=completeAnswers()):Record<string,unknown>{return {schema_version:"dcm-v2.2",revision:a.revision,focus:a.focus,situation:a.situation,client:{goals:a.client.goals,concerns:a.client.concerns,decision_needs:a.client.decision_needs},value:{reasons:a.value.reasons,fee_effort:a.value.fee_effort,collected_fee:a.value.collected_fee,team_hours:a.value.team_hours,payment:a.value.payment},delivery:a.delivery,direction:{aim:a.direction.aim,evidence:a.direction.evidence,less:a.direction.less,less_note:a.direction.less_note},clarifications:{FOCUS_UNCLEAR:null,CLIENT_GOAL_UNCLEAR:null,CURRENT_CAPACITY_CONFLICT:null,FEE_EFFORT_CONFLICT:null,EXPERIENCE_DIRECTION_CONFLICT:null}};}
 function legacyV1Brief(){const s=(text:string)=>({text,kind:"preference",source_answer_ids:["focus.work","situation.role","situation.trigger"]});return {report_version:"dcm-blueprint-v1",portrait:s("The firm wants to grow business acquisitions for business owners facing a planned transaction."),client_need:s("The owner wants to understand the transaction and decide what to do."),firm_value:s("The work fits the firm's skills and preferred direction."),marketing:{message:s("Understand the transaction before deciding."),content:s("What buyers should clarify before binding terms."),next_step:s("Discuss the planned acquisition.")},open_questions:[]};}
 describe("draft lifecycle and migration",()=>{
+ it.each([[6, "   "], [7, ""]] as const)(
+  "resumes stage %i with an unfinished custom outcome in Evidence",
+  (storedStage, outcome) => {
+   const { storage } = memory();
+   const answers = completeAnswers();
+   answers.repeatability.success_measure = "other";
+   answers.repeatability.success_other = outcome;
+
+   expect(saveDraft(storage, answers, storedStage).status).toBe("saved");
+   const loaded = loadDraft(storage);
+   expect(loaded.status).toBe("ready");
+   if (loaded.status !== "ready") return;
+
+   const resumed = enterTool({ answers: loaded.draft.answers, stage: storedStage });
+   expect(resumed).toMatchObject({ view: "questions", stage: 6 });
+   expect(resumed.answers).toEqual(answers);
+   expect(advanceStage(resumed)).toMatchObject({ view: "questions", stage: 6, error: "changed" });
+
+   const completed = editAnswers(resumed, (draft) => {
+    draft.repeatability.success_other = "Turnaround time for first contract reviews";
+    return draft;
+   });
+   const review = advanceStage(completed);
+   expect(review).toMatchObject({ view: "review", stage: 7 });
+   expect(saveDraft(storage, review.answers, 7).status).toBe("saved");
+   const reloaded = loadDraft(storage);
+   expect(reloaded.status).toBe("ready");
+   if (reloaded.status !== "ready") return;
+
+   const resumedReview = enterTool({ answers: reloaded.draft.answers, stage: 7 });
+   expect(resumedReview).toMatchObject({ view: "review", stage: 7 });
+   const reviewHtml = renderToStaticMarkup(createElement(ReviewStep, {
+    answers: resumedReview.answers, onCreate: () => undefined, onRetry: () => undefined,
+    onEdit: () => undefined, briefNeedsUpdate: false, loading: false, error: "", retryAllowed: false,
+   }));
+   expect(reviewHtml).toContain("Turnaround time for first contract reviews");
+  },
+ );
+ it("can reach Review and create a structured report with the optional progress measure unanswered", () => {
+  const answers = completeAnswers();
+  answers.repeatability.success_measure = null;
+  const review = advanceStage(enterTool({ answers, stage: 6 }));
+
+  expect(review).toMatchObject({ view: "review", stage: 7 });
+  expect(applyStructuredFallback(review)).toMatchObject({ view: "brief", mode: "structured" });
+ });
  it("keeps follow-up consent in the live answers but out of saved answers and report snapshots",()=>{
   const {storage}=memory(),answers=completeAnswers();answers.interview.ai_clarification_consent=true;
   const report=savedAnalysis(validBlueprint(answers),answers)!;report.wordingReviewed=true;

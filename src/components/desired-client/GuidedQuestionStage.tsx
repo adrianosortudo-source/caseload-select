@@ -74,14 +74,22 @@ export function GuidedQuestionStage({stage,answers,onEdit,onBack,onNext,onCompar
 }) {
   const area=answers.focus.area;
   const route=answers.focus.route;
-  const text=(label:string,value:string,set:(a:DesiredClientAnswers,v:string)=>void,help:string,max=180,multiline=false)=>(
-    <label className={"dc-text-field"+(multiline?" dc-text-field--multiline":"")} data-ui-component-content="desired-client-text-answer">
-      <span data-ui-copy="supporting">{label}</span>
-      {multiline?<textarea aria-label={label} value={value} maxLength={max} onChange={e=>onEdit(a=>{const next=structuredClone(a);set(next,e.currentTarget.value);return next;})}/>:<input aria-label={label} value={value} maxLength={max} onChange={e=>onEdit(a=>{const next=structuredClone(a);set(next,e.currentTarget.value);return next;})}/>}
-      <span className="dc-text-field__count" data-ui-copy="supporting">{value.length} of {max} characters</span>
-      <span data-ui-copy="body">{PRIVACY_FIELD_COPY}</span><span data-ui-copy="body">{help}</span>
-    </label>
-  );
+  const missingCustomOutcome = error && answers.repeatability.success_measure === "other" && !answers.repeatability.success_other.trim();
+  const text=(label:string,value:string,set:(a:DesiredClientAnswers,v:string)=>void,help:string,max=180,multiline=false,errorId?:string)=>{
+    const update = (nextValue: string) => onEdit(a => {
+      const next = structuredClone(a);
+      set(next, nextValue);
+      return next;
+    });
+    return (
+      <label className={"dc-text-field"+(multiline?" dc-text-field--multiline":"")} data-ui-component-content="desired-client-text-answer">
+        <span data-ui-copy="supporting">{label}</span>
+        {multiline?<textarea aria-label={label} value={value} maxLength={max} onChange={e=>update(e.currentTarget.value)}/>:<input aria-label={label} value={value} maxLength={max} aria-invalid={errorId ? true : undefined} aria-describedby={errorId} onChange={e=>update(e.currentTarget.value)}/>}
+        <span className="dc-text-field__count" data-ui-copy="supporting">{value.length} of {max} characters</span>
+        <span data-ui-copy="body">{PRIVACY_FIELD_COPY}</span><span data-ui-copy="body">{help}</span>
+      </label>
+    );
+  };
   const radio=(id:string,legend:string,options:ChoiceGroupOption[],value:string|null,onChange:(a:DesiredClientAnswers,v:string)=>void,help?:string,required=true)=>(
     <div className="dc-question-block" data-ui-component-content="desired-client-question">
       <ChoiceGroup idPrefix={id} name={id} legend={legend} options={options} type="radio" value={value} required={required}
@@ -236,7 +244,12 @@ export function GuidedQuestionStage({stage,answers,onEdit,onBack,onNext,onCompar
       </>}
       {stage===6&&<>
         {radio("dc-success","What would the firm want to review over time? (optional)",SUCCESS_OPTIONS,answers.repeatability.success_measure,(a,v)=>{a.repeatability.success_measure=v as SuccessMeasureId;if(v!=="other")a.repeatability.success_other="";},"An outcome can be proposed here. It remains subject to firm approval.",false)}
-        {error&&answers.repeatability.success_measure==="other"&&!answers.repeatability.success_other.trim()&&<p className="dc-option__error" role="alert">Name the outcome to continue.</p>}
+        {answers.repeatability.success_measure === "other" && text(
+          "Describe another firm-approved outcome", answers.repeatability.success_other,
+          (a, v) => { a.repeatability.success_other = v; },
+          "Name the outcome your firm would track.", 240, false, missingCustomOutcome ? "dc-success-other-error" : undefined,
+        )}
+        {missingCustomOutcome && <p id="dc-success-other-error" className="dc-option__error" role="alert">Name the outcome to continue.</p>}
         <section className="dc-optional"><h2>How will you review progress? (optional)</h2>
           {text("Target or threshold",answers.repeatability.target,(a,v)=>{a.repeatability.target=v;},"A desired target, not a result already achieved.")}
           {text("Review period",answers.repeatability.review_period,(a,v)=>{a.repeatability.review_period=v;},"For example, review after six months or a set number of matters.",80)}

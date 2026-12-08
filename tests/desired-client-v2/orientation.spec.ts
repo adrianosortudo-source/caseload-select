@@ -78,6 +78,7 @@ test("a legacy follow-up opt-in stays retired through all six stages until the u
   const submissions: unknown[] = [];
   await page.route("**/api/tools/desired-client-matter/analyze", async route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { enabled: true } });
+    expect(route.request().headers()["x-caseload-ai-provider"]).toBe("openai");
     submissions.push(route.request().postDataJSON());
     return route.fulfill({ status: 503, json: { ok: false, error: { code: "AI_UNAVAILABLE" } } });
   });
@@ -94,7 +95,7 @@ test("a legacy follow-up opt-in stays retired through all six stages until the u
   const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem("cls-desired-client-v2")!).answers);
   expect(persisted.interview.ai_clarification_consent).toBe(false);
   expect(submissions).toEqual([]);
-  await expect(page.getByText(/sends your answers to our external AI provider for this draft/i)).toBeVisible();
+  await expect(page.getByText(/sends your answers to OpenAI to draft the profile/i)).toBeVisible();
   await page.getByRole("button", { name: "Create my Best Case Profile", exact: true }).click();
   await expect.poll(() => submissions.length).toBe(1);
   expect(submissions).toEqual([expect.objectContaining({

@@ -36,7 +36,8 @@ export function enterTool(restored?:{answers:DesiredClientAnswers;stage:StageId;
     : rawBrief;
   const savedBrief=restoredBrief&&savedBriefMatchesAnswers(restoredBrief,answers)?restoredBrief:undefined;
   const reportNeedsRegeneration=restored?.reportNeedsRegeneration===true||(restoredBrief!==undefined&&!savedBrief);
-  const stage=restored?.stage??1;
+  let stage=restored?.stage??1;
+  if (!savedBrief && stage === 7 && getMissingFieldsForStage(6, answers).includes("repeatability.success_other")) stage = 6;
   return { ...initialToolState(), view:savedBrief?"brief":stage===7?"review":"questions", mode:savedBrief?.mode??"ai", answers, stage,
     // A saved report proves the interview reached review. Its persisted stage
     // may be an earlier section opened for editing just before a reload.

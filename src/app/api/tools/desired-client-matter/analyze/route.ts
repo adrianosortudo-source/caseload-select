@@ -1,10 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { AiProvider } from "@/lib/ai/openai";
-import { publicPilotSession } from "@/lib/ai/public-tool-session";
-import { writingProvider } from "@/lib/ai/writing-rollout";
 import { startPilotMetrics } from "@/lib/ai/public-pilot-metrics";
 import { matchesWritingProvider } from "@/lib/ai/writing-provider-policy";
-import { desiredClientHasKey } from "@/lib/desired-client/provider";
+import { bestCaseOpenAIAvailable } from "@/lib/desired-client/openai-budget";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, ipFromRequest, rateLimitHeaders, releaseDesiredClientProviderRun, reserveDesiredClientProviderCall } from "@/lib/rate-limit";
 import { desiredClientModelId, runDesiredClientAnalysis } from "@/lib/desired-client/analyze";
@@ -18,9 +15,10 @@ export const maxDuration = 30;
 const MAX_BODY_BYTES = 32_768;
 const NO_STORE = { "Cache-Control": "no-store" };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const provider = "openai";
 
-function desiredClientAiEnabled(provider: AiProvider): boolean {
-  return process.env.DESIRED_CLIENT_AI_ENABLED === "true" && desiredClientHasKey(provider) &&
+function desiredClientAiEnabled(): boolean {
+  return process.env.DESIRED_CLIENT_AI_ENABLED === "true" && bestCaseOpenAIAvailable() &&
     Boolean(process.env.UPSTASH_REDIS_REST_URL?.trim()) && Boolean(process.env.UPSTASH_REDIS_REST_TOKEN?.trim());
 }
 
@@ -29,9 +27,8 @@ function desiredClientProviderCallLimit(): 3 {
 }
 
 /** Exposes only the enabled state so the tool can set honest expectations. */
-export async function GET(request: Request): Promise<NextResponse<{ enabled: boolean; providerCallLimit: 3 }>> {
-  const provider = writingProvider("best", publicPilotSession(request.headers));
-  return NextResponse.json({ enabled: desiredClientAiEnabled(provider), providerCallLimit: desiredClientProviderCallLimit() }, { headers: NO_STORE });
+export async function GET(): Promise<NextResponse<{ enabled: boolean; providerCallLimit: 3 }>> {
+  return NextResponse.json({ enabled: desiredClientAiEnabled(), providerCallLimit: desiredClientProviderCallLimit() }, { headers: NO_STORE });
 }
 
 function fail(requestId: string, code: AnalysisFailureCode, status: number, extraHeaders: Record<string, string> = {}, diagnostic?: { field: string; reason: string }, usage?: { providerCallsUsed: number; providerCallLimit: number }): NextResponse<AnalysisFailureEnvelope> {
@@ -100,7 +97,6 @@ export async function POST(request: NextRequest): Promise<NextResponse<AnalysisF
   try { parsed = JSON.parse(body.text); } catch { return fail(randomUUID(), "INVALID_REQUEST", 400); }
   const requestId = requestIdFromBody(parsed);
   const identity = ipFromRequest(request);
-  const provider = writingProvider("best", publicPilotSession(request.headers));
   if (!matchesWritingProvider(request.headers, provider)) {
     return fail(requestId, "AI_UNAVAILABLE", 409);
   }
@@ -108,7 +104,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<AnalysisF
   const validation = validateAnalysisRequest(parsed);
   if (!validation.valid) return fail(requestId, "INVALID_REQUEST", 400);
 
-  if (!desiredClientAiEnabled(provider)) {
+  if (!desiredClientAiEnabled()) {
     return fail(validation.value.requestId, "AI_DISABLED", 503);
   }
 

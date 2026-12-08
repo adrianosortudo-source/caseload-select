@@ -22,7 +22,7 @@ export const COMPARISON_STEPS = [
 export const STAGE_SUMMARY_OWNERS: Record<number, StageId> = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6 };
 export function getStageDefinition(stage: StageId): StageDefinition { return STAGE_DEFINITIONS[stage - 1]; }
 
-/** Only the ten core groups gate progress. Explicit unknown choices count as answers. */
+/** Required questions and selected write-ins gate progress. Explicit unknown choices count as answers. */
 export function getMissingRequiredFields(answers: DesiredClientAnswers): string[] {
   const missing: string[] = [];
   if (!answers.practice.direction || answers.practice.direction === "other" && !answers.write_ins?.aim?.trim()) missing.push("practice.direction");
@@ -41,6 +41,7 @@ export function getMissingRequiredFields(answers: DesiredClientAnswers): string[
   if (!answers.practice.client_strength) missing.push("practice.client_strength");
   if (answers.delivery.fit_signals.length === 0 && !answers.write_ins?.fit_signals?.trim()) missing.push("delivery.fit_signals");
   if (answers.opportunity.sources.length === 0) missing.push("opportunity.sources");
+  if (answers.repeatability.success_measure === "other" && !answers.repeatability.success_other.trim()) missing.push("repeatability.success_other");
   return missing;
 }
 
@@ -51,7 +52,7 @@ export function getMissingFieldsForStage(stage: StageId, answers: DesiredClientA
     3: ["value.reasons", "value.fee_effort"],
     4: ["client.choice_priorities", "practice.client_strength"],
     5: ["delivery.fit_signals"],
-    6: ["opportunity.sources"],
+    6: ["opportunity.sources", "repeatability.success_other"],
   };
   const missing = new Set(getMissingRequiredFields(answers));
   return stage === 7 ? [] : byStage[stage].filter((key) => missing.has(key));

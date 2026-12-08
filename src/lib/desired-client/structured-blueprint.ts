@@ -459,9 +459,11 @@ export function buildStructuredBlueprintV4(answers:DesiredClientAnswers,options?
   }
 
   const progressEvidencePaths=knownPaths(answers,["repeatability.success_measure","repeatability.success_other","repeatability.target","repeatability.review_period","repeatability.staffing_constraint"]);
-  const progressLabels:Partial<Record<AnswerReferencePath,string>>={"repeatability.success_measure":"Progress measure","repeatability.success_other":"Other progress measure","repeatability.target":"Target","repeatability.review_period":"Review period","repeatability.staffing_constraint":"Staffing prerequisite"};
+  const progressLabels:Partial<Record<AnswerReferencePath,string>>={"repeatability.success_measure":"Progress measure","repeatability.target":"Target","repeatability.review_period":"Review period","repeatability.staffing_constraint":"Staffing prerequisite"};
   if(progressEvidencePaths.length){
-    const progressEvidenceText=progressEvidencePaths.map(path=>`${progressLabels[path]??"Progress detail"}: ${fragment(text(answers,path))}`).join("; ");
+    const progressEvidenceText=progressEvidencePaths.map(path=>path === "repeatability.success_other"
+      ? "Custom measure listed in Progress review"
+      : `${progressLabels[path]??"Progress detail"}: ${fragment(text(answers,path))}`).join("; ");
     const claim=linked(`Selected progress and staffing conditions: ${progressEvidenceText}.`,"firm_preference",progressEvidencePaths);
     evidenceClaims.push(claim); evidenceSupportClaims.push(claim);
   }
@@ -481,7 +483,9 @@ export function buildStructuredBlueprintV4(answers:DesiredClientAnswers,options?
     : answers.repeatability.success_measure === "predictable_delivery" ? "delivery predictability"
     : answers.repeatability.success_measure === "practice_mix_reputation" ? "the desired practice mix or reputation"
     : success ? success.charAt(0).toLocaleLowerCase("en-CA") + success.slice(1) : "";
-  const outcomeText = success
+  const outcomeText = answers.repeatability.success_measure === "other" && success
+    ? "the custom measure listed in Progress review"
+    : success
     ? answers.repeatability.target
       ? `a proposed target of ${answers.repeatability.target} for ${metricSummary}`
       : `a measure of ${metricSummary}, with the target still to be set`
