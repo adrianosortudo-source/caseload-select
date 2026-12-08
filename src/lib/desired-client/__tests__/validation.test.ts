@@ -32,6 +32,23 @@ describe("Desired Client answer validation",()=>{
   expect(migrated?.value.payment_context_basis).toBeNull();
  });
  it("accepts a complete v3 profile and the bounded analysis envelope",()=>{const a=completeAnswers();expect(validateAnalysisRequest(envelope(a)).valid).toBe(true);});
+ it("requires a nonblank custom progress measure only when the custom choice is selected", () => {
+  const answers = completeAnswers();
+  expect(validateAnalysisRequest(envelope(answers)).valid).toBe(true);
+
+  answers.repeatability.success_measure = null;
+  expect(validateAnalysisRequest(envelope(answers)).valid).toBe(true);
+
+  answers.repeatability.success_measure = "other";
+  expect(validateAnalysisRequest(envelope(answers)).valid).toBe(false);
+
+  answers.repeatability.success_other = "   ";
+  expect(validateDraftAnswers(answers)).toBe(true);
+  expect(validateAnalysisRequest(envelope(answers)).valid).toBe(false);
+
+  answers.repeatability.success_other = "Time from instructions to first contract review";
+  expect(validateAnalysisRequest(envelope(answers)).valid).toBe(true);
+ });
  it("accepts explicit uncertainty and the controlled not-sure work value",()=>{const a=completeAnswers();a.focus.work="other";a.focus.work_other="Not sure yet";a.focus.route="exploring";a.practice.experience="unknown";a.situation.trigger="unknown";a.situation.timing="unknown";a.situation.role="unknown";a.value.reasons=["undecided"];a.delivery.capacity="unknown";a.delivery.fit_signals=["unknown"];a.opportunity.sources=["no_evidence"];a.repeatability.success_measure="unknown";expect(validateAnalysisRequest(envelope(a)).valid).toBe(true);});
  it("rejects mixed unknown choices, invalid provenance enums and unsafe write-ins",()=>{const a=completeAnswers();a.delivery.fit_signals=["unknown","scope"];expect(validateDraftAnswers(a)).toBe(false);const b=completeAnswers();b.opportunity.data_basis="audited" as never;expect(validateDraftAnswers(b)).toBe(false);const c=completeAnswers();c.write_ins={fit_signals:"x".repeat(181)};expect(validateDraftAnswers(c)).toBe(false);});
  it("accepts a sparse v3 draft but rejects unsupported schemas",()=>{expect(validateDraftAnswers(emptyAnswers())).toBe(true);const old=emptyAnswers() as DesiredClientAnswers;(old as unknown as {schema_version:string}).schema_version="dcm-v2.2";expect(validateDraftAnswers(old)).toBe(false);});

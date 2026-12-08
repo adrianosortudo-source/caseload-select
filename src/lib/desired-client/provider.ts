@@ -1,9 +1,9 @@
 import { PUBLIC_TOOL_LANGUAGE } from "@/lib/ai/public-tool-language";
 import "server-only";
-import { requestPublicToolOpenAI } from "@/lib/ai/public-tool-pilot-budget";
 import { GoogleGenerativeAI, type GenerationConfig } from "@google/generative-ai";
 import { getProvider, hasOpenAIKey } from "@/lib/ai/openai";
 import { toOpenAIJsonSchema } from "@/lib/ai/openai-schema";
+import { bestCaseModel, requestBestCaseOpenAI } from "./openai-budget";
 
 function googleKey(): string | undefined {
   return process.env.GOOGLE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
@@ -11,7 +11,7 @@ function googleKey(): string | undefined {
 
 export function desiredClientModelId(provider = getProvider("DESIRED_CLIENT_PROVIDER")): string {
   return provider === "openai"
-    ? process.env.DESIRED_CLIENT_OPENAI_MODEL ?? "gpt-6-luna"
+    ? bestCaseModel
     : "gemini-2.5-flash";
 }
 
@@ -35,7 +35,7 @@ export async function generateDesiredClientText(
   const model = desiredClientModelId(provider);
   const instructions = `${task}\n\n${PUBLIC_TOOL_LANGUAGE}`;
   if (provider === "openai") {
-    return requestPublicToolOpenAI({
+    return requestBestCaseOpenAI({
       model, instructions, input, maxOutputTokens,
       format: { name: "best_case_profile", schema: toOpenAIJsonSchema(schema as Record<string, unknown>) },
       signal: AbortSignal.timeout(timeoutMs),

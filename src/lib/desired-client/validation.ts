@@ -315,6 +315,7 @@ function validateAnswers(value: unknown, answerRevision: number, requireComplete
   const legacyClient = { goals: client.goals, concerns: client.concerns, decision_needs: client.decision_needs };
   if (!validateLegacyV22Answers({ ...legacyProjection, client: legacyClient }, answerRevision, false)) return false;
   if (!requireComplete) return true;
+  if (repeatability.success_measure === "other" && !(repeatability.success_other as string).trim()) return false;
   if (version === "dcm-v3.0") return !!focus.area && focus.work !== null && focus.route !== null && practice.direction !== null &&
     situation.trigger !== null && situation.timing !== null && situation.role !== null && (valueGroup.reasons as unknown[]).length > 0 &&
     delivery.capacity !== null && (delivery.fit_signals as unknown[]).length > 0 && (opportunity.sources as unknown[]).length > 0 && repeatability.success_measure !== null;

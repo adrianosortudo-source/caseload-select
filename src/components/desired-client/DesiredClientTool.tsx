@@ -1,5 +1,4 @@
 "use client";
-import type { AiProvider } from "@/lib/ai/openai";
 import { WRITING_PROVIDER_HEADER } from "@/lib/ai/writing-provider-policy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COMMON_COPY, STORAGE_COPY } from "@/lib/desired-client/copy";
@@ -39,7 +38,7 @@ export function providerCallUsageFromResponse(value:unknown):{providerCallsUsed:
   if(typeof body.providerCallsUsed!=="number"||!Number.isSafeInteger(body.providerCallsUsed)||(body.providerCallLimit!==1&&body.providerCallLimit!==3)||body.providerCallsUsed<0||body.providerCallsUsed>body.providerCallLimit)return null;
   return {providerCallsUsed:body.providerCallsUsed,providerCallLimit:body.providerCallLimit};
 }
-export default function DesiredClientTool({embedded=false,provider="gemini"}:{embedded?:boolean;provider?:AiProvider}) {
+export default function DesiredClientTool({embedded=false}:{embedded?:boolean}) {
  const [state,setState]=useState<ToolState>(initialToolState),[savedDraft,setSavedDraft]=useState<SavedDraft|null>(null),[notice,setNotice]=useState(""),[replacePrompt,setReplacePrompt]=useState(false),[clearPrompt,setClearPrompt]=useState(false);
   const [aiAvailable,setAiAvailable]=useState<boolean|null>(null);
   const [analysisReference,setAnalysisReference]=useState<string|null>(null);
@@ -66,7 +65,7 @@ export default function DesiredClientTool({embedded=false,provider="gemini"}:{em
    const request:AnalysisRequestEnvelope={schemaVersion:4,operation:"generate",requestId,answerRevision:snapshot.answers.revision,reviewRunId:snapshot.reviewRunId,analysisIndex:snapshot.providerCallsUsed as 0|1|2,aiConsent:true,answers:snapshot.answers,clarifications:[]};
    const sameRequest=(current:ToolState)=>current.reviewRunId===snapshot.reviewRunId&&current.answers.revision===snapshot.answers.revision&&current.requestCount===snapshot.requestCount;
    try{
-     const response=await fetch("/api/tools/desired-client-matter/analyze",{method:"POST",headers:{"content-type":"application/json",[WRITING_PROVIDER_HEADER]:provider},body:JSON.stringify(request),signal:controller.signal});
+     const response=await fetch("/api/tools/desired-client-matter/analyze",{method:"POST",headers:{"content-type":"application/json",[WRITING_PROVIDER_HEADER]:"openai"},body:JSON.stringify(request),signal:controller.signal});
      let payload:unknown;
      try{payload=await response.json();}catch{payload=null;}
      const beforeUsage=stateRef.current;
@@ -94,7 +93,7 @@ export default function DesiredClientTool({embedded=false,provider="gemini"}:{em
      const current=stateRef.current;
       if(sameRequest(current)&&(timedOut||!controller.signal.aborted)){reportFailure(timedOut?"timeout":"network");commit(failAnalysis(current,"unavailable",current.requestCount<3&&current.providerCallsUsed<current.providerCallLimit));}
    }finally{window.clearTimeout(timeout);if(abortRef.current===controller)abortRef.current=null;}
- },[commit,provider]);
+ },[commit]);
  const prepareAI=(initial:boolean)=>{if(stateRef.current.loading)return;let next:ToolState;if(initial)next=beginAiRun(stateRef.current,()=>crypto.randomUUID());else next=recordAiAttempt(stateRef.current);if(next===stateRef.current||!next.loading)return;commit(next);void sendAnalysis(next);}; const onAnswerClarification=(choice:string)=>{const next=answerClarification(stateRef.current,choice);commit(next);if(next.loading&&next.reviewRunId)void sendAnalysis(next);};
  const clearStored=()=>{abortRef.current?.abort();try{if(!clearDraft(window.localStorage)){setNotice(STORAGE_COPY.unavailable);commit({...stateRef.current,storageMessage:"unavailable"});return false;}}catch{setNotice(STORAGE_COPY.unavailable);commit({...stateRef.current,storageMessage:"unavailable"});return false;}setSavedDraft(null);setNotice("");commit(initialToolState());return true;};
  const createAnother=()=>{clearStored();};

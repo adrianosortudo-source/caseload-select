@@ -1,6 +1,3 @@
-import { headers } from "next/headers";
-import { writingProvider } from "@/lib/ai/writing-rollout";
-import { publicPilotSession } from "@/lib/ai/public-tool-session";
 import Image from "next/image";
 import type { Metadata } from "next";
 import DesiredClientTool from "@/components/desired-client/DesiredClientTool";
@@ -29,7 +26,7 @@ export default async function DesiredClientMatterPage({ searchParams }: PageProp
         </header>
       )}
       <main className="dc-route-main">
-        <DesiredClientTool provider={writingProvider("best", publicPilotSession(await headers()))} embedded={embedded} />
+        <DesiredClientTool embedded={embedded} />
       </main>
     </div>
   );
