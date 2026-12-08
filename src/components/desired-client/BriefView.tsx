@@ -71,6 +71,7 @@ export function BriefView({
   providerCallsUsed = 0,
   providerCallLimit = 3,
   storageWarning,
+  embedded = false,
 }: {
   saved: SavedBrief;
   answers: DesiredClientAnswers;
@@ -87,6 +88,7 @@ export function BriefView({
   providerCallsUsed?: number;
   providerCallLimit?: number;
   storageWarning: boolean;
+  embedded?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -245,6 +247,6 @@ export function BriefView({
     </div>
     {!legacy && <div className="dc-actions dc-report-edit-links dc-screen-only" aria-label="Edit profile answers">{REPORT_EDIT_LINKS.map(([stage, label]) => <button key={stage} className="dc-button dc-button--secondary" onClick={() => onEdit(stage)}>{label}</button>)}</div>}
     <div className="dc-actions dc-screen-only"><button className="dc-button dc-button--secondary" onClick={() => setConfirm("another")}>Start another</button><button className="dc-button dc-button--secondary" onClick={() => setConfirm("clear")}>Clear draft</button></div>
-    {confirm && <ConfirmationDialog open onClose={() => setConfirm(null)} labelledBy="dc-confirm-title"><h2 id="dc-confirm-title">{confirm === "another" ? "Replace the draft saved in this browser?" : "Clear the draft and profile saved in this browser?"}</h2>{confirm === "another" && <p>Download your profile first if you want to keep a copy.</p>}<button className="dc-button dc-button--primary" onClick={() => { if (confirm === "another") onAnother(); else onClear(); setConfirm(null); }}>{confirm === "another" ? "Replace draft" : "Clear draft"}</button><button className="dc-button dc-button--secondary" onClick={() => setConfirm(null)}>Keep draft</button></ConfirmationDialog>}
+    {confirm && <ConfirmationDialog open onClose={() => setConfirm(null)} labelledBy="dc-confirm-title" withinVisibleFrame={embedded && confirm === "clear"}><h2 id="dc-confirm-title">{confirm === "another" ? "Replace the draft saved in this browser?" : "Clear the draft and profile saved in this browser?"}</h2>{confirm === "another" && <p>Download your profile first if you want to keep a copy.</p>}<button className="dc-button dc-button--primary" onClick={() => { if (confirm === "another") onAnother(); else onClear(); setConfirm(null); }}>{confirm === "another" ? "Replace draft" : "Clear draft"}</button><button className="dc-button dc-button--secondary" onClick={() => setConfirm(null)}>Keep draft</button></ConfirmationDialog>}
   </article>;
 }
